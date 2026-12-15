@@ -9,39 +9,12 @@
 // Every handler swallows its own errors. A tuning plugin that breaks a session
 // is worse than no plugin.
 
-import { appendFileSync, mkdirSync } from 'node:fs'
-import { homedir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { makeLogger } from '@vasilvestre/opencode-plugin-kit'
 
 // Opt-in JSONL logging: set `log` in the plugin options or the
 // OPENCODE_PLUGIN_LOG environment variable to a file path, or `true`/`1` for
 // ~/.local/share/opencode/plugin-metrics.jsonl. Events carry counts and field
 // names only, never prompts, titles or command text.
-function makeLogger(options) {
-  const raw = options?.log ?? process.env.OPENCODE_PLUGIN_LOG
-  const target =
-    raw === true || raw === '1'
-      ? join(homedir(), '.local/share/opencode/plugin-metrics.jsonl')
-      : typeof raw === 'string' && raw.length > 0
-        ? raw
-        : null
-  if (!target) return () => {}
-  let ready = false
-  return (event, fields) => {
-    try {
-      if (!ready) {
-        mkdirSync(dirname(target), { recursive: true })
-        ready = true
-      }
-      appendFileSync(
-        target,
-        JSON.stringify({ ts: new Date().toISOString(), plugin: 'opencode-provider-tuning', event, ...fields }) + '\n',
-      )
-    } catch {
-      // Logging is opt-in and must never break the hook.
-    }
-  }
-}
 
 const DEFAULTS = {
   baseMs: 15000,
@@ -117,7 +90,7 @@ export default {
     const maxDelayMs = numberOption(options.maxDelayMs, DEFAULTS.maxDelayMs)
     const auxMaxTokens = numberOption(options.auxMaxTokens, DEFAULTS.auxMaxTokens)
     const titleMode = options.titles === 'local' ? 'local' : DEFAULTS.titles
-    const log = makeLogger(options)
+    const log = makeLogger('opencode-provider-tuning', options)
 
     await ctx.session.hook('retry', (event) => {
       try {

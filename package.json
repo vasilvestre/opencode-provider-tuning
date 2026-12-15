@@ -1,6 +1,6 @@
 {
   "name": "@vasilvestre/opencode-provider-tuning",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Patient retries, cheaper auxiliary calls, and local titles for OpenCode v2.",
   "keywords": [
     "opencode",
@@ -34,6 +34,9 @@
   ],
   "scripts": {
     "test": "node --test index.test.mjs"
+  },
+  "dependencies": {
+    "@vasilvestre/opencode-plugin-kit": "^0.1.1"
   },
   "engines": {
     "node": ">=20"
