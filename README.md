@@ -75,6 +75,26 @@ The rules:
   -> Add retries to the uploader
 ```
 
+## Logging
+
+Logging is off by default. Set `log` to a file path and the plugin appends one JSON line when a hook changes something. Set it to `true` or `"1"` to use `~/.local/share/opencode/plugin-metrics.jsonl`. The `OPENCODE_PLUGIN_LOG` environment variable does the same when the option is absent.
+
+```jsonc
+{
+  "plugins": [["@vasilvestre/opencode-provider-tuning", { "log": true }]]
+}
+```
+
+Three event types, never one line per request:
+
+```json
+{"ts":"2026-01-01T00:00:00.000Z","plugin":"opencode-provider-tuning","event":"retry","attempt":2,"delayMs":30000}
+{"ts":"2026-01-01T00:00:00.000Z","plugin":"opencode-provider-tuning","event":"cap","kind":"title","maxTokens":4096}
+{"ts":"2026-01-01T00:00:00.000Z","plugin":"opencode-provider-tuning","event":"title","chars":19}
+```
+
+`retry` is logged when the hook lengthens a delay, `cap` when it sets `maxTokens`, and `title` when it derives a local title. The plugin logs counts and field names, never prompts or title text. A logging error never breaks a hook.
+
 ## Known limits
 
 - The retry hook only lengthens an existing retry. It cannot make the core retry an error the core decided to drop.

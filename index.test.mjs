@@ -1,6 +1,9 @@
 // Tests for provider-tuning. Run: npm test
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import plugin from './index.js'
 import { isRateLimit, retryDelay, titleFromText } from './index.js'
 
@@ -201,4 +204,46 @@ test('every handler survives a broken event', async () => {
   await h.title(undefined)
   await h.title({ messages: undefined })
   await h.title({ messages: [null, { role: 'user' }] })
+})
+
+test('logs retry, cap and title events without prompt or title text', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'provider-tuning-'))
+  const file = join(dir, 'metrics.jsonl')
+  try {
+    const h = await harness({ log: file, titles: 'local' })
+    await h.retry({ error: rateLimitError(), attempt: 2, decision: { retry: true, delay: 1000 } })
+    await h.request({ kind: 'title', options: {} })
+    await h.title({
+      messages: [{ role: 'user', content: [{ type: 'text', text: 'secret prompt text' }] }],
+    })
+    const raw = readFileSync(file, 'utf8')
+    const lines = raw.trim().split('\n').map((line) => JSON.parse(line))
+    assert.deepEqual(lines.map((line) => line.event), ['retry', 'cap', 'title'])
+    for (const line of lines) {
+      assert.equal(line.plugin, 'opencode-provider-tuning')
+      assert.equal(typeof line.ts, 'string')
+    }
+    assert.equal(lines[0].attempt, 2)
+    assert.equal(lines[0].delayMs, 30000)
+    assert.equal(lines[1].maxTokens, 4096)
+    assert.equal(typeof lines[2].chars, 'number')
+    assert.ok(!raw.includes('secret prompt'), 'prompt and title text must never be logged')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('does not log when a hook changes nothing', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'provider-tuning-'))
+  const file = join(dir, 'metrics.jsonl')
+  try {
+    const h = await harness({ log: file })
+    await h.retry({ error: { status: 400 }, attempt: 1, decision: { retry: false } })
+    await h.request({ kind: 'primary', options: {} })
+    await h.request({ kind: 'title', options: { maxTokens: 800 } })
+    await h.title({ messages: [{ role: 'user', content: [{ type: 'text', text: 'Hi' }] }] })
+    assert.equal(existsSync(file), false, 'a no-op hook must not write a log line')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
