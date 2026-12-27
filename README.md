@@ -4,6 +4,8 @@ Three small hooks that make OpenCode v2 cheaper and more patient with rate limit
 
 This project is not built by the OpenCode team and is not affiliated with it in any way.
 
+Only OpenCode v2 is supported. OpenCode v1 is not.
+
 Every hook is independent and off unless you turn it on. A hook that throws does nothing, so a bug in this plugin never breaks a session.
 
 ## Install
